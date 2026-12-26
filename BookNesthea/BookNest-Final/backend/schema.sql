@@ -1,0 +1,43 @@
+CREATE DATABASE IF NOT EXISTS booknest_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE booknest_db;
+CREATE TABLE IF NOT EXISTS users (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL,
+ email VARCHAR(190) NOT NULL UNIQUE, phone VARCHAR(25) DEFAULT '', location VARCHAR(190) DEFAULT '',
+ password_hash VARCHAR(255) NOT NULL, role ENUM('Administrator','User') NOT NULL DEFAULT 'User',
+ status ENUM('active','blocked') NOT NULL DEFAULT 'active', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS books (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, author VARCHAR(190) NOT NULL,
+ category VARCHAR(120) DEFAULT '', isbn VARCHAR(32) DEFAULT '',
+ image_url VARCHAR(500) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS book_requests (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, book_id BIGINT NOT NULL,
+ status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(book_id) REFERENCES books(id)
+);
+CREATE TABLE IF NOT EXISTS issued_books (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, request_id BIGINT NULL, user_id BIGINT NOT NULL, book_id BIGINT NOT NULL,
+ issue_date DATE NOT NULL, due_date DATE NULL, return_requested TINYINT(1) NOT NULL DEFAULT 0,
+ returned_at DATE NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(book_id) REFERENCES books(id),
+ FOREIGN KEY(request_id) REFERENCES book_requests(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS activity_logs (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, actor_user_id BIGINT NULL, target_user_id BIGINT NULL,
+ action VARCHAR(100) NOT NULL, entity_type VARCHAR(60) NOT NULL, entity_id BIGINT NULL,
+ details JSON NULL, ip_address VARCHAR(45) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_activity_created(created_at), INDEX idx_activity_actor(actor_user_id),
+ FOREIGN KEY(actor_user_id) REFERENCES users(id) ON DELETE SET NULL,
+ FOREIGN KEY(target_user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, otp_hash VARCHAR(255) NOT NULL,
+ expires_at DATETIME NOT NULL, used TINYINT(1) NOT NULL DEFAULT 0, attempts INT NOT NULL DEFAULT 0,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+ INDEX idx_otp_user(user_id, used)
+);
+-- First administrator: create through the one-time setup endpoint described in README.
